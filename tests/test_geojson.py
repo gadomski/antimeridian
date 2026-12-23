@@ -58,3 +58,30 @@ def test_reverse(
         shapely.geometry.shape(fixed["geometry"]).normalize()
         == read_output("issues-164", subdirectory).normalize()
     )
+
+
+def test_fix_null_geometry(read_input: Reader) -> None:
+    null = {"type": "Feature", "geometry": None, "properties": {"foo": "bar"}}
+    split = {"type": "Feature", "geometry": read_input("split")}
+    feature_collection = {
+        "type": "FeatureCollection",
+        "features": [copy.deepcopy(null), split],
+    }
+    fixed = antimeridian.fix_geojson(feature_collection)
+    assert fixed["features"][0] == null
+    assert fixed["features"][1]["geometry"]["type"] == "MultiPolygon"
+
+
+def test_segment_null_geometry(read_input: Reader) -> None:
+    null = {"type": "Feature", "geometry": None}
+    split = {"type": "Feature", "geometry": read_input("split")}
+    feature_collection = {"type": "FeatureCollection", "features": [null, split]}
+    segments = antimeridian.segment_geojson(feature_collection, True)
+    assert segments == antimeridian.segment_geojson(split, True)
+
+
+def test_missing_geometry() -> None:
+    with pytest.raises(ValueError, match="geometry"):
+        antimeridian.fix_geojson({"type": "Feature"})
+    with pytest.raises(ValueError, match="geometry"):
+        antimeridian.segment_geojson({"type": "Feature"}, True)

@@ -82,6 +82,7 @@ def fix_geojson(
     """Fixes a GeoJSON object that crosses the antimeridian.
 
     If the object does not cross the antimeridian, it is returned unchanged.
+    A Feature with a null geometry is also returned unchanged.
 
     See [antimeridian.fix_polygon][] for a description of the `force_north_pole`
     `force_south_pole` and `fix_winding` arguments.
@@ -113,9 +114,11 @@ def fix_geojson(
     if type_ is None:
         raise ValueError("no 'type' field found in GeoJSON")
     elif type_ == "Feature":
-        geometry = geojson.get("geometry", None)
-        if geometry is None:
+        if "geometry" not in geojson:
             raise ValueError("no 'geometry' field found in GeoJSON Feature")
+        geometry = geojson["geometry"]
+        if geometry is None:
+            return geojson
         geojson["geometry"] = fix_shape(
             geometry,
             force_north_pole=force_north_pole,
@@ -155,7 +158,8 @@ def segment_geojson(geojson: dict[str, Any], great_circle: bool) -> MultiLineStr
     """Segments a GeoJSON object into a MultiLineString.
 
     If the object does not cross the antimeridian, its exterior and interior
-    line strings are returned unchanged.
+    line strings are returned unchanged. A Feature with a null geometry has no
+    segments.
 
     Args:
         geojson: A GeoJSON object as a dictionary
@@ -169,9 +173,11 @@ def segment_geojson(geojson: dict[str, Any], great_circle: bool) -> MultiLineStr
     if type_ is None:
         raise ValueError("no 'type' field found in GeoJSON")
     elif type_ == "Feature":
-        geometry = geojson.get("geometry", None)
-        if geometry is None:
+        if "geometry" not in geojson:
             raise ValueError("no 'geometry' field found in GeoJSON Feature")
+        geometry = geojson["geometry"]
+        if geometry is None:
+            return MultiLineString()
         return MultiLineString(segment_shape(geometry, great_circle))
     elif type_ == "FeatureCollection":
         features = geojson.get("features", None)
