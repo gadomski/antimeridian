@@ -238,6 +238,24 @@ def test_centroid_split_with_shift(read_input: Reader) -> None:
     assert centroid.y == 45
 
 
+@pytest.mark.parametrize(
+    "bounds,expected",
+    [
+        ([(-10, 0, -5, 5), (5, 0, 10, 5)], (0, 2.5)),
+        ([(-100, 30, -90, 40), (0, 30, 10, 40)], (-45, 35)),
+        ([(-5, 0, 5, 5), (10, 0, 20, 5)], (7.5, 2.5)),
+        ([(175, 0, 178, 5), (-178, 0, -175, 5)], (180, 2.5)),
+        ([(10, 0, 180, 5), (-180, 10, 20, 15)], (-165, 7.905405)),
+    ],
+)
+def test_centroid_multi_polygon(
+    bounds: list[tuple[float, float, float, float]], expected: tuple[float, float]
+) -> None:
+    input = MultiPolygon([shapely.geometry.box(*b) for b in bounds])
+    centroid = antimeridian.centroid(input)
+    assert (centroid.x, centroid.y) == pytest.approx(expected)
+
+
 def test_z_coordinates() -> None:
     # https://github.com/gadomski/antimeridian/issues/115
     polygon = Polygon([[0, 0, 1], [10, 0, 2], [10, 10, 3], [0, 10, 4]])

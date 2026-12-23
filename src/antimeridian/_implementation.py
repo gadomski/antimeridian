@@ -860,7 +860,9 @@ def centroid(shape: dict[str, Any] | GeoInterface) -> Point:
 
     Polygons are easy, we just use [shapely.centroid][]. For
     multi-polygons, the antimeridian is taken into account by calculating the
-    centroid from an identical multi-polygon with coordinates in [0, 360).
+    centroid from an identical multi-polygon with coordinates in [0, 360). The input
+    coordinates are used if they span less than 360 degrees of longitude and
+    less than the shifted ones.
 
     Args:
         shape: The polygon or multipolygon for which to calculate the centroid.
@@ -880,9 +882,12 @@ def centroid(shape: dict[str, Any] | GeoInterface) -> Point:
                 geoms.append(shapely.affinity.translate(component, xoff=+360))
             else:
                 geoms.append(component)
-        centroid = cast(
-            Point, shapely.validation.make_valid(MultiPolygon(geoms)).centroid
-        )
+        multi_polygon = MultiPolygon(geoms)
+        min_x, _, max_x, _ = geom.bounds
+        shifted_min_x, _, shifted_max_x, _ = multi_polygon.bounds
+        if max_x - min_x < min(360, shifted_max_x - shifted_min_x):
+            multi_polygon = geom
+        centroid = cast(Point, shapely.validation.make_valid(multi_polygon).centroid)
         if centroid.x > 180:
             centroid = Point(centroid.x - 360, centroid.y)
         return centroid
