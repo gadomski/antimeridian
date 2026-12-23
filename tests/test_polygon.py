@@ -18,6 +18,7 @@ from .conftest import Reader
         "complex-split",
         "crossing-latitude",
         "extra-crossing",
+        "holes-over-180",
         "issues-171",
         "issues-187",
         "issues-230",
@@ -195,6 +196,32 @@ def test_fix_winding_interior_segments(read_input: Reader, read_output: Reader) 
     with pytest.warns(FixWindingWarning):
         fixed = antimeridian.fix_polygon(input)
     assert fixed.normalize() == output.normalize()
+
+
+@pytest.mark.parametrize(
+    "shell,hole,wrapped_shell,wrapped_hole",
+    [
+        ((170, 190), (182, 184), (170, -170), (-178, -176)),
+        ((190, 200), (192, 194), (-170, -160), (-168, -166)),
+    ],
+)
+def test_hole_over_180(
+    shell: tuple[float, float],
+    hole: tuple[float, float],
+    wrapped_shell: tuple[float, float],
+    wrapped_hole: tuple[float, float],
+) -> None:
+    def polygon(shell: tuple[float, float], hole: tuple[float, float]) -> Polygon:
+        (west, east), (hole_west, hole_east) = shell, hole
+        return Polygon(
+            [(west, 0), (east, 0), (east, 10), (west, 10)],
+            [[(hole_west, 2), (hole_west, 4), (hole_east, 4), (hole_east, 2)]],
+        )
+
+    fixed = antimeridian.fix_polygon(polygon(shell, hole))
+    expected = antimeridian.fix_polygon(polygon(wrapped_shell, wrapped_hole))
+    assert fixed.is_valid
+    assert fixed.normalize() == expected.normalize()
 
 
 @pytest.mark.parametrize("name", ("cw-only", "cw-split", "issues-174", "issues-201"))
