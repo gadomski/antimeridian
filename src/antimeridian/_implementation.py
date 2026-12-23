@@ -466,9 +466,15 @@ def fix_polygon_to_list(
     great_circle: bool,
 ) -> list[Polygon]:
     exterior = remove_consecutive_duplicates(normalize(list(polygon.exterior.coords)))
+    holes = [
+        LinearRing(normalize(list(interior.coords)))
+        if any(abs(x) > 180 for x, *_ in interior.coords)
+        else interior
+        for interior in polygon.interiors
+    ]
     segments = segment(exterior, great_circle)
     if not segments:
-        polygon = Polygon(shell=exterior, holes=polygon.interiors)
+        polygon = Polygon(shell=exterior, holes=holes)
         if fix_winding is not False and (
             not shapely.is_ccw(polygon.exterior)
             or any(shapely.is_ccw(interior) for interior in polygon.interiors)
@@ -480,7 +486,7 @@ def fix_polygon_to_list(
             return [polygon]
     else:
         interiors = []
-        for interior in polygon.interiors:
+        for interior in holes:
             interior_segments = segment(list(interior.coords), great_circle)
             if interior_segments:
                 if fix_winding is not False:
