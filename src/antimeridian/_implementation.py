@@ -417,6 +417,10 @@ def fix_line_string(
     segments = segment(list(line_string.coords), great_circle)
     if not segments:
         return line_string
+    # Drop zero-length parts, e.g. from an end point on the antimeridian
+    segments = [s for s in segments if any(point != s[0] for point in s)]
+    if len(segments) == 1:
+        return LineString(segments[0])
     else:
         return MultiLineString(segments)
 
@@ -789,10 +793,11 @@ def build_polygons(
         # This segment should self-joining, so just build the rest of the
         # polygons without it.
         polygons = build_polygons(segments)
-        if not all(p == segment[0] for p in segment):
-            # If every point is the same, then we don't need it in the output
-            # set of polygons. This happens if, e.g., one corner of an input
-            # polygon is on the antimeridian.
+        if not all(p[0] == segment[0][0] for p in segment):
+            # If every point has the same longitude, the ring has no area and
+            # we don't need it in the output set of polygons. This happens if,
+            # e.g., one corner or edge of an input polygon is on the
+            # antimeridian.
             # https://github.com/gadomski/antimeridian/issues/45#issuecomment-1614586166
             polygons.append(Polygon(segment))
         return polygons

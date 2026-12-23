@@ -23,6 +23,7 @@ from .conftest import Reader
         "issues-230",
         "issues-81",
         "latitude-band",
+        "negative-180-edge",
         "north-pole",
         "one-hole",
         "over-180",
@@ -113,6 +114,21 @@ def test_dont_segment_antimeridian_overlap(minx: float, maxx: float) -> None:
     shape = shapely.geometry.box(minx=minx, miny=-10, maxx=maxx, maxy=10)
     fixed = antimeridian.fix_polygon(shape)
     assert fixed.geom_type == "Polygon"
+
+
+@pytest.mark.parametrize("west,east,expected", [(180, -170, -180), (170, -180, 180)])
+@pytest.mark.parametrize("great_circle", [True, False])
+def test_edge_on_antimeridian_with_opposite_sign(
+    west: float, east: float, expected: float, great_circle: bool
+) -> None:
+    def tile(west: float, east: float) -> Polygon:
+        return Polygon([(west, 0), (east, 0), (east, 10), (west, 10)])
+
+    fixed = antimeridian.fix_polygon(tile(west, east), great_circle=great_circle)
+    assert fixed.is_valid
+    assert fixed.geom_type == "Polygon"
+    matching = tile(expected, east) if west == 180 else tile(west, expected)
+    assert fixed.normalize() == matching.normalize()
 
 
 @pytest.mark.parametrize("name", ("cw-only", "cw-split", "issues-174", "issues-201"))
