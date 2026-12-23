@@ -369,6 +369,8 @@ def fix_polygon(
         The fixed polygon, either as a single polygon or a multi-polygon (if it
             was split)
     """
+    if polygon.is_empty:
+        return polygon
     if force_north_pole or force_south_pole:
         fix_winding = False
     polygons = fix_polygon_to_list(
