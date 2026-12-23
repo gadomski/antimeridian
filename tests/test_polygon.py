@@ -1,3 +1,4 @@
+import warnings
 from typing import cast
 
 import pytest
@@ -74,6 +75,19 @@ def test_fix_shape(read_input: Reader) -> None:
     # Just a smoke test
     input = shapely.geometry.mapping(read_input("simple"))
     antimeridian.fix_shape(input)
+
+
+@pytest.mark.parametrize("fix_winding", [None, False])
+def test_fix_empty_polygon(fix_winding: bool | None) -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        fixed = antimeridian.fix_polygon(Polygon(), fix_winding=fix_winding)
+    assert fixed.is_empty
+
+
+def test_fix_empty_shape() -> None:
+    fixed = antimeridian.fix_shape({"type": "Polygon", "coordinates": []})
+    assert not fixed["coordinates"]
 
 
 @pytest.mark.parametrize(
